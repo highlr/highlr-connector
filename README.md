@@ -166,6 +166,16 @@ A platform's login goes to the player's browser. The app adds `app=<port>` to th
 address, and opens that in the browser. After the login the site sends the browser to `http://127.0.0.1:<port>/?connected=<word>`, and
 the app takes the login at `/connect/finish?state=<word>` with its own login. So it's always for the app's account.
 
+### Commits
+
+All of them are by Highlr, support@highlr.com. In a new clone:
+
+```
+git config user.name Highlr && git config user.email support@highlr.com && git config core.hooksPath .githooks
+```
+
+The last one refuses a push with somebody else's name or address in it; so does the CI.
+
 ### A release
 
 A tag `v<version>` makes a release: the app's code, `Highlr.dll`, which every Highlr.exe out there runs from then on, and its signature. The

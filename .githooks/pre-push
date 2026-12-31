@@ -1,0 +1,10 @@
+#!/bin/sh
+# Every commit in here is by Highlr <support@highlr.com>, whoever makes it: nobody's own name or address goes along.
+# Switch it on in a new clone: git config core.hooksPath .githooks
+others=$(git log --format='%h %an <%ae>%n%h %cn <%ce>' | grep -v -E ' (Highlr <support@highlr\.com>|GitHub <noreply@github\.com>|[Rr]enovate.*)$' | sort -u)
+[ -z "$others" ] && exit 0
+echo "Not by Highlr:
+$others
+Set it here: git config user.name Highlr && git config user.email support@highlr.com
+Then once more for the last commit: git commit --amend --reset-author --no-edit" >&2
+exit 1
