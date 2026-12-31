@@ -10,7 +10,7 @@ public sealed record Site(Uri Address)
     public string At(string path) =>
         new Uri(Address, path).AbsoluteUri is var page && Owns(page) ? page : throw new ArgumentException($"{path} isn't one of the site's pages");
 
-    /// <summary>Its Go live tab.</summary>
+    /// <summary>Its Live tab.</summary>
     public string Live => new Uri(Address, "/live").AbsoluteUri;
 
     /// <summary>Whether an address is one of its pages.</summary>

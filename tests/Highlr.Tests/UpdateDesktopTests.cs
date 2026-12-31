@@ -60,7 +60,7 @@ public sealed class UpdateDesktopTests
         await AskAsync(app, "var no = []; for (const want of [{audio: true}, {video: true}]) navigator.mediaDevices.getUserMedia(want).catch((e) => no.push(e.name))");
         await AskAsync(app, "navigator.mediaDevices.getDisplayMedia().catch((e) => no.push(e.name))");
         await UntilAsync(app, "no.length === 3", 10);
-        // it listens to a microphone while it's handed over, as the Go live tab has it do: to one that isn't there
+        // it listens to a microphone while it's handed over, as the Live tab has it do: to one that isn't there
         await AskAsync(app, "setInterval(() => chrome.webview.postMessage({type: 'listen', source: {name: 'Mic', kind: 'microphone', device: 'none'}}), 500)");
         await Task.Delay(1500);
         var born = await AskAsync(app, "born");

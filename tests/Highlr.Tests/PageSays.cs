@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Highlr.Tests;
 
-/// <summary>What the site's Go live tab asks of the app, as it does.</summary>
+/// <summary>What the site's Live tab asks of the app, as it does.</summary>
 internal static class PageSays
 {
     public const string Key = "0123456789abcdef0123456789abcdef";

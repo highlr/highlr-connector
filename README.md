@@ -13,20 +13,21 @@ first time: choose More info, Run anyway.
 - **Your account is the website**, shown in the app's window: your platforms, the thumbnails of your lives, your clips and your
   chat. How your stream is made is up to the website too, so most of what's new there needs no new app. Only a platform's own login
   page opens in your browser, because Google allows no other way; then you're back in the app. A payment opens there too.
-- **The Go live tab** knows your PC: which game runs, your microphones, and the games Steam and Epic installed. While the app is open
-  you find it on the website in any other browser too, so you can go live and stop from your phone.
+- **The Live tab** knows your PC: which game runs, your microphones, and the games Steam and Epic installed. While the app is open
+  it does on the website in any other browser too, so you can go live and stop from your phone. Once you're live it has your stream's chats, YouTube's
+  and Twitch's together.
 - **Press Go live and you're in your game**: it gets the focus, and the app makes way: it fills your other screen, if you have one.
 - **On the stream**: the game's window, the game's sound and your microphone. Nothing else on your PC shows or can be
   heard. (A game's own voice chat is part of its sound. For Minecraft's, the app warns you.)
-- **See how loud you are**: a strip under your microphone on the Go live tab lights up while you talk, from blue (too soft) over green (good) to red
+- **See how loud you are**: a strip under your microphone on the Live tab lights up while you talk, from blue (too soft) over green (good) to red
   (too loud), with the volume under it. During a stream it shows what your viewers get. Before one the app listens to your microphone for that,
   only while you have the tab in front of you; nothing of what it hears is kept or sent, only how loud it is.
 - **Whisper or scream, your viewers hear you**: the app evens out your voice, with OBS's own filters. A whisper goes up, a scream goes down, and a room's
   noise doesn't come along. Other soft sounds do: if your viewers hear your speakers, untick the box.
-- **Discord only if you want it**: tick the box on the Go live tab, before or during a stream, and everyone in your voice chat can be
+- **Discord only if you want it**: tick the box on the Live tab, before or during a stream, and everyone in your voice chat can be
   heard on it. It has to be Discord's own app, not a browser, with its window opened once: Windows gives no sound of a program that only
   sits next to the clock.
-- **Go over to another game while you're live**, with a button on the Go live tab. Your lives get its title and thumbnail, Twitch its
+- **Go over to another game while you're live**, with a button on the Live tab. Your lives get its title and thumbnail, Twitch its
   category. Tick the box there and the stream goes along by itself, once another game is full screen in front for 5
   seconds. Your browser and your desktop never get on the stream that way, and Minecraft waits for your click while its voice chat is on.
 - **Change your mind while you're live**: the title, the microphone and how loud it is, how loud the game is, the picture's quality, or mute
@@ -52,7 +53,7 @@ Everything is in `%LOCALAPPDATA%\Highlr`; to remove the app, delete that folder 
 | `browser` | The website's cookies: they keep you logged in. |
 | `Highlr.dll`, and with `.sig` and `.etag` | The app's newest code, its signature, and which one it is. Each time you open the app it asks this repository for its latest release. If that's another one, the app downloads it (0.3 MB), and runs it if it's signed with Highlr's key. With "Update while it's open" ticked, under the ⚙, it does so at once when there's a new one, during a stream too. |
 | `errors.txt` | What went wrong inside the app, if anything ever did: for whoever helps you. |
-| `settings.json` | What the Go live tab keeps on this PC: the microphone you used last and how loud it goes, how loud the game is, the picture's quality, which boxes you ticked. |
+| `settings.json` | What the Live tab keeps on this PC: the microphone you used last and how loud it goes, how loud the game is, the picture's quality, which boxes you ticked. |
 
 If the app closes or crashes, its OBS closes too, so a stream never goes on without a way to stop it.
 
@@ -131,7 +132,7 @@ A setup is all there is to a stream:
   its sound), `mono`, `place` (in pixels; all of the picture without it), and `filters`: OBS's own, by OBS's names and with OBS's
   settings. The three that open a file or a program aren't there: `mask_filter`, `clut_filter`, `vst_filter`.
 
-The app tells the page this each second, and the site's server gets it from there, for the Go live tab in another browser:
+The app tells the page this each second, and the site's server gets it from there, for the Live tab in another browser:
 
 ```json
 {"type": "state", "version": "1.2.0", "can": ["hello", "keep", "shortcut", "keys", "play", "listen", "start", "change", "stay", "stop", "update"],

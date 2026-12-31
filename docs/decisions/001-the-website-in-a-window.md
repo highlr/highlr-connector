@@ -8,7 +8,7 @@ own, but for a message box where there's no page: another Highlr is open, WebVie
 
 - Only the site's pages open in the window. Any other address opens in the player's own browser, where its address bar shows.
 - The site knows it's in the app by the browser's name: `HighlrApp/<version>`.
-- While a page is in the window, the Go live tab works in any other browser too, a phone's say: the page passes on what the app
+- While a page is in the window, the Live tab works in any other browser too, a phone's say: the page passes on what the app
   says, and what the other one asks.
 - When the browser in the window crashes, the app opens another one: a stream can always be stopped.
 
