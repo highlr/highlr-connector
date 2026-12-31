@@ -13,9 +13,9 @@ first time: choose More info, Run anyway.
 - **Your account is the website**, shown in the app's window: your platforms, the thumbnails of your lives, your clips and your
   chat. How your stream is made is up to the website too, so most of what's new there needs no new app. Only a platform's own login
   page opens in your browser, because Google allows no other way; then you're back in the app. A payment opens there too.
-- **The Live tab** knows your PC: which game runs, your microphones, and the games Steam and Epic installed. While the app is open
-  it does on the website in any other browser too, so you can go live and stop from your phone. Once you're live it has your stream's chats, YouTube's
-  and Twitch's together.
+- **The first tab, Go live,** knows your PC: which game runs, your microphones, and the games Steam and Epic installed. While the app is open
+  it does on the website in any other browser too, so you can go live and stop from your phone. Once you're live it's red, says **Live**, and has your
+  stream's chats, YouTube's and Twitch's together.
 - **Press Go live and you're in your game**: it gets the focus, and the app makes way: it fills your other screen, if you have one.
 - **On the stream**: the game's window, the game's sound and your microphone. Nothing else on your PC shows or can be
   heard. (A game's own voice chat is part of its sound. For Minecraft's, the app warns you.)
