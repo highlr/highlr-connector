@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 
 namespace Highlr;
 
@@ -10,7 +11,12 @@ namespace Highlr;
 /// <param name="Picture">How the video is made.</param>
 /// <param name="Follow">So many seconds another game has to be played before the stream goes over to it; 0: it never does.</param>
 /// <param name="Closing">So many seconds it goes on after its game was closed; 0: until it's stopped.</param>
-public sealed record Setup(string Game, Source[] Sources, Picture Picture, double Follow = 0, double Closing = 0);
+public sealed record Setup(string Game, Source[] Sources, Picture Picture, double Follow = 0, double Closing = 0)
+{
+    /// <summary>The player's camera on it; null without one.</summary>
+    [JsonIgnore]
+    public Source? Camera => Array.Find(Sources, source => source.Kind == Scene.Camera);
+}
 
 /// <summary>
 /// The video: its size, its frames a second, its quality (kbit/s). Only the last can change during a stream. `Encoders` has more settings for what makes it,
@@ -24,7 +30,7 @@ public sealed record Picture(int Width, int Height, int Fps, int Kbps)
 /// <summary>Something that's seen or heard on a stream: its name in OBS, and its kind, one of those <see cref="Scene"/> knows.</summary>
 public sealed record Source(string Name, string Kind)
 {
-    /// <summary>A microphone's id.</summary>
+    /// <summary>A microphone's id, or a camera's.</summary>
     public string Device { get; init; } = "";
 
     /// <summary>The program that's heard.</summary>

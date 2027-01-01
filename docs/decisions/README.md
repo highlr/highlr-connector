@@ -9,7 +9,7 @@ date change with it. What it was before is in git (`git log -p docs/decisions`).
 | [002](002-an-obs-of-its-own.md) | 2026-12-24 | It brings an OBS of its own |
 | [003](003-a-script-in-obs-over-a-pipe.md) | 2026-12-26 | A script in OBS does what the app says, over a pipe |
 | [004](004-the-site-decides-how-a-stream-is-made.md) | 2026-12-26 | The site decides how a stream is made, the app has a few functions |
-| [005](005-the-app-decides-what-may-be-on-a-stream.md) | 2026-12-26 | The app decides what may be on a stream |
+| [005](005-the-app-decides-what-may-be-on-a-stream.md) | 2027-01-01 | The app decides what may be on a stream |
 | [006](006-the-code-comes-from-signed-releases.md) | 2026-12-26 | The app's code comes from signed releases, when there's a new one |
 | [007](007-highlr-exe-is-downloaded-once.md) | 2026-12-26 | Highlr.exe is downloaded once, and puts itself in the app's folder |
 | [008](008-the-stream-goes-with-the-game.md) | 2026-12-24 | The stream goes with the game |
@@ -19,5 +19,6 @@ date change with it. What it was before is in git (`git log -p docs/decisions`).
 | [012](012-a-login-comes-back-to-the-app.md) | 2026-12-24 | A platform's login opens in the browser and comes back to the app |
 | [013](013-a-new-version-takes-over-while-the-app-is-open.md) | 2026-12-27 | A new version takes over while the app is open |
 | [014](014-keys-from-inside-a-game.md) | 2026-12-27 | Keys from inside a game, and a sound back |
+| [015](015-the-players-camera.md) | 2027-01-01 | The player's camera |
 
 A new one gets the next number, and a line here.

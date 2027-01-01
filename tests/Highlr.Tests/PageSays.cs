@@ -21,6 +21,12 @@ internal static class PageSays
             {"name": "Discord", "kind": "program", "program": "Discord"}]}}
         """;
 
+    /// <summary>A camera, as it's in a setup of the page's. Its settings say more than they may.</summary>
+    public static readonly Source Camera = Read<Source>("""
+        {"name": "Camera", "kind": "camera", "device": "Webcam:{a}", "place": {"x": 0, "y": 0, "width": 476, "height": 260, "fill": true},
+         "settings": {"res_type": 1, "resolution": "1280x720", "frame_interval": 333333, "video_device_id": "another", "use_custom_audio_device": false, "audio_device_id": "its own"}}
+        """);
+
     public static readonly Site Site = new(new Uri("https://highlr.example"));
     public static readonly Microphone Headset = new("Headset", "{0.0.1.00000000}.{a}");
 

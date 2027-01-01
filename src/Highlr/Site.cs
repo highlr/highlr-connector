@@ -83,6 +83,9 @@ internal sealed record Play(string Sound);
 /// <summary>A microphone to listen to, as it would be on a stream.</summary>
 internal sealed record Listen(Source Source);
 
+/// <summary>A camera that a page asks for, by its id: to have it on streams, or in the page for a while ("": no longer).</summary>
+internal sealed record UseCamera(string Device);
+
 /// <summary>What became of what a page asked with a number: "" when it was done, else why not.</summary>
 internal sealed record Answer(long Id, string Error)
 {
@@ -91,11 +94,11 @@ internal sealed record Answer(long Id, string Error)
 
 /// <summary>
 /// What the page hears each second: the app and what it can do, OBS, what's on this PC, where there's a shortcut to the app, which keys are listened to, what's
-/// kept here for the page, the stream and how that's made, what went wrong.
+/// kept here for the page, the stream and how that's made, what of that can't be seen, what went wrong.
 /// </summary>
 internal sealed record State(
     string Version, IReadOnlyCollection<string> Can, ObsState Obs, Pc Pc, IReadOnlyList<GameState> Games, string Front, IReadOnlyList<ProgramState> Programs, bool Voices,
-    IReadOnlyDictionary<string, bool> Shortcuts, IReadOnlyList<string> Keys, JsonObject Kept, Live? Live, Setup? Setup, string Error)
+    IReadOnlyDictionary<string, bool> Shortcuts, IReadOnlyList<string> Keys, JsonObject Kept, Live? Live, Setup? Setup, IReadOnlyList<string> Unseen, string Error)
 {
     public string Type => "state";
 }
@@ -116,8 +119,9 @@ internal sealed record Level(IReadOnlyDictionary<string, double> Db)
 /// <summary>OBS: there, or how far its download is, or why it isn't.</summary>
 internal sealed record ObsState(bool Ready, double Percent, string Error);
 
-/// <summary>This PC: its Windows, its graphics cards as Windows numbers them, its screens, its microphones.</summary>
-internal sealed record Pc(string Windows, IReadOnlyList<string> Cards, IReadOnlyList<ScreenState> Screens, IReadOnlyList<Microphone> Microphones);
+/// <summary>This PC: its Windows, its graphics cards as Windows numbers them, its screens, its microphones, its cameras.</summary>
+internal sealed record Pc(
+    string Windows, IReadOnlyList<string> Cards, IReadOnlyList<ScreenState> Screens, IReadOnlyList<Microphone> Microphones, IReadOnlyList<Camera> Cameras);
 
 /// <summary>A screen, in pixels, and whether it's the one Windows starts on.</summary>
 internal sealed record ScreenState(int Width, int Height, bool Main);

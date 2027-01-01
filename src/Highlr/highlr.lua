@@ -1,5 +1,5 @@
--- The app's hand in its OBS: it makes the scene as the app wants it, and says how the stream goes (twice a second) and how loud everything on it is
--- (20 times a second).
+-- The app's hand in its OBS: it makes the scene as the app wants it, and says how the stream goes and what gives no picture (twice a second), and how loud
+-- everything on it is (20 times a second).
 --
 -- Over a pipe: OBS's own remote control listens on the network, and Windows' firewall would ask the player about that.
 -- It runs while OBS makes the picture, so it never waits: only what's in the pipe already is read.
@@ -32,7 +32,7 @@ local text, number, yes = obs.obs_data_get_string, obs.obs_data_get_double, obs.
 local pipe
 local half = "" -- a line that isn't all there yet
 local wanted -- a scene that's still to be made
-local there = {} -- what's in the scene, by its name: its kind, how it's set, its filters, and how loud it was since that was said last
+local there = {} -- what's in the scene, by its name: its kind, how it's set, its filters, whether it's heard and seen, and how loud it was since that was said last
 local passed = 0 -- seconds since then
 local bitrate, times -- what's asked for during the stream (kbit/s), and how often OBS is still to hear it
 
@@ -192,6 +192,7 @@ local function make(shown, json)
     now[name] = {
       kind = kind, set = set, filters = filter(source, was.filters, one), loudest = 0,
       heard = bit.band(obs.obs_source_get_output_flags(source), obs.OBS_SOURCE_AUDIO) ~= 0,
+      seen = bit.band(obs.obs_source_get_output_flags(source), obs.OBS_SOURCE_VIDEO) ~= 0,
     }
     obs.obs_source_release(source)
     order[#order + 1] = name
@@ -294,8 +295,24 @@ local function keep(output)
   obs.obs_data_release(settings)
 end
 
+-- what should be seen but gives no picture: that has no size
+local function unseen()
+  local all = {}
+  for name, one in pairs(there) do
+    local source = one.seen and obs.obs_get_source_by_name(name)
+    if source then
+      if obs.obs_source_get_width(source) == 0 then
+        all[#all + 1] = '"' .. name .. '"'
+      end
+      obs.obs_source_release(source)
+    end
+  end
+  return "[" .. table.concat(all, ",") .. "]"
+end
+
 -- on or not, connecting again or not, bytes sent, frames lost, frames in all
 local function tick()
+  say("unseen " .. unseen())
   local output = obs.obs_frontend_get_streaming_output()
   if output ~= nil then
     say(string.format("%d %d %.0f %d %d",

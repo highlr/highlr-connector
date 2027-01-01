@@ -20,7 +20,8 @@ public sealed record Window(nint Handle, int Process, string Program, string Cla
     /// <summary>The window as OBS names one: title:class:program, their own colons written otherwise.</summary>
     public string ForObs => $"{Encoded(Title)}:{Encoded(Class)}:{Encoded(Exe)}";
 
-    private static string Encoded(string part) => part.Replace("#", "#22").Replace(":", "#3A");
+    /// <summary>A part of such a name, of a camera's too.</summary>
+    internal static string Encoded(string part) => part.Replace("#", "#22").Replace(":", "#3A");
 }
 
 /// <summary>What Windows says about the windows on the desktop.</summary>

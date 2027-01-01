@@ -123,6 +123,21 @@ public sealed class SceneTests
     }
 
     [Fact]
+    public void ACameraOnlyOnceThePlayerSaidYesToIt()
+    {
+        var setup = PageSays.Setup with { Sources = [PageSays.Camera] };
+        Assert.Throws<ArgumentException>(() => Checked(setup));
+        Assert.Throws<ArgumentException>(() => Scene.Checked(setup, PageSays.Site, [], "Another:{b}"));
+        var camera = Sources(Scene.Checked(setup, PageSays.Site, [], "Another:{b}", "Webcam:{a}"), Fortnite)["Camera"];
+        var settings = camera["settings"]!;
+        Assert.Equal(("dshow_input", "Webcam:{a}", "1280x720"), ((string)camera["kind"]!, (string)settings["video_device_id"]!, (string)settings["resolution"]!));
+        Assert.Equal((true, ""), ((bool)settings["use_custom_audio_device"]!, (string)settings["audio_device_id"]!)); // never its sound
+        Assert.Equal(((0, 0, 476, 260), true), (PlaceOf(camera), (bool)camera["place"]!["fill"]!));
+        var two = setup with { Sources = [PageSays.Camera, PageSays.Camera with { Name = "More", Device = "Another:{b}" }] };
+        Assert.Throws<ArgumentException>(() => Scene.Checked(two, PageSays.Site, [], "Another:{b}", "Webcam:{a}"));
+    }
+
+    [Fact]
     public void AFilterOpensNoFileAndRunsNoProgram()
     {
         string With(string kind, string settings = "{}") => $$"""{"name": "Mic", "kind": "microphone", "filters": [{"name": "One", "kind": "{{kind}}", "settings": {{settings}}}]}""";

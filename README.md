@@ -18,7 +18,10 @@ first time: choose More info, Run anyway.
   stream's chats, YouTube's and Twitch's together.
 - **Press Go live and you're in your game**: it gets the focus, and the app makes way: it fills your other screen, if you have one.
 - **On the stream**: the game's window, the game's sound and your microphone. Nothing else on your PC shows or can be
-  heard. (A game's own voice chat is part of its sound. For Minecraft's, the app warns you.)
+  heard, unless you add it. (A game's own voice chat is part of its sound. For Minecraft's, the app warns you.)
+- **Your camera if you want it**: pick it on the Live tab, drag it to where it goes on the picture of a game, and pull at its corners for its size. The app
+  asks you first, once for each camera. It's only on while you stream, try it or place it, and "Camera off" is beside "Mute me". When your game closes it
+  goes off at once. Its microphone is never on.
 - **See how loud you are**: a strip under your microphone on the Live tab lights up while you talk, from blue (too soft) over green (good) to red
   (too loud), with the volume under it. During a stream it shows what your viewers get. Before one the app listens to your microphone for that,
   only while you have the tab in front of you; nothing of what it hears is kept or sent, only how loud it is.
@@ -53,13 +56,14 @@ Everything is in `%LOCALAPPDATA%\Highlr`; to remove the app, delete that folder 
 | `browser` | The website's cookies: they keep you logged in. |
 | `Highlr.dll`, and with `.sig` and `.etag` | The app's newest code, its signature, and which one it is. Each time you open the app it asks this repository for its latest release. If that's another one, the app downloads it (0.3 MB), and runs it if it's signed with Highlr's key. With "Update while it's open" ticked, under the ⚙, it does so at once when there's a new one, during a stream too. |
 | `errors.txt` | What went wrong inside the app, if anything ever did: for whoever helps you. |
-| `settings.json` | What the Live tab keeps on this PC: the microphone you used last and how loud it goes, how loud the game is, the picture's quality, which boxes you ticked. |
+| `settings.json` | What the Live tab keeps on this PC: the microphone you used last and how loud it goes, your camera and its place, how loud the game is, the picture's quality, which boxes you ticked. |
+| `cameras.json` | The cameras you said yes to. Delete it and the app asks again. |
 
 If the app closes or crashes, its OBS closes too, so a stream never goes on without a way to stop it.
 
-The website can't get at more of your PC than this. The app decides what may be on a stream: a game's window and its sound, one microphone, Discord, and
-what the website itself draws over them. Your desktop, other windows and your files never are, whatever the website asks for, and a stream only goes to the
-website you're on.
+The website can't get at more of your PC than this. The app decides what may be on a stream: a game's window and its sound, one microphone, a camera you
+said yes to in the app, Discord, and what the website itself draws over them. Your desktop, other windows and your files never are, whatever the website
+asks for, and a stream only goes to the website you're on.
 
 ## For developers
 
@@ -80,11 +84,12 @@ Highlr.exe --site https://example.com      # another server than highlr.com
 | `WayBack` | where the browser comes back to from a platform's login: a port of this PC, which nothing else can reach |
 | `Streamer` | a stream, from start to end: tries the encoders, watches OBS, follows the game's window |
 | `Follower`, `Closing` | when the player went over to another game, or closed the one that's streamed |
+| `Allowed`, `Filming`, `Mirror` | the cameras the player said yes to; when theirs is on the stream; when the page has it |
 | `ObsFolder`, `ObsSettings` | OBS's download, and the profile written before each stream |
 | `ObsLink`, `highlr.lua` | the line to OBS, a pipe: a script in it makes the scene what it's told, and says how the stream goes and how loud everything on it is |
 | `Keys` | the keys that are heard while a game is in front |
 | `Ear`, `Loudness` | how loud the microphone is while there's no stream, and what OBS's filters would make of that |
-| `Games`, `Hardware`, `Desktop` | the games, microphones, graphics cards and windows of this PC |
+| `Games`, `Hardware`, `Desktop` | the games, microphones, cameras, graphics cards and windows of this PC |
 
 Why it's built like this is in [docs/decisions](docs/decisions).
 
@@ -106,8 +111,10 @@ one with `window.chrome.webview.postMessage`:
 | `{"type": "keys", "keys": {"mute": {"code": 120, "with": 0}}}` | Listens to these keys from now on, whatever is in front, and to none of those before. Each by a name of the page's: `code` is Windows' number for the key, `with` the sum of Alt (1), Ctrl (2), Shift (4) and the Windows key (8). None that writes something, eight at most. |
 | `{"type": "play", "sound"}` | Plays a sound to the player: a WAV file in base 64. The stream doesn't have it. |
 | `{"type": "listen", "source"}` | Says how loud that microphone would be on a stream, for the next 10 seconds: the page asks again as long as it shows it. |
+| `{"type": "camera", "device"}` | Asks the player whether that camera may be on their streams, in a box of the app's, unless they said yes to it before. |
+| `{"type": "mirror", "device"}` | Asks the player whether this page may show that camera, each time. After a yes the browser gives it to the page (`getUserMedia`), until the page says that it's over (`"device": ""`), is left, or a stream starts. Not during a stream: OBS has it then. |
 
-With an `"id": 7` the app answers once it's done: `{"type": "answer", "id": 7, "error": ""}`, or why it couldn't.
+With an `"id": 7` the app answers once it's done: `{"type": "answer", "id": 7, "error": ""}`, or why it couldn't: the player said no, say.
 
 A setup is all there is to a stream:
 
@@ -119,15 +126,18 @@ A setup is all there is to a stream:
    {"name": "Game sound", "kind": "game sound", "filters": [{"name": "Gain", "kind": "gain_filter", "settings": {"db": -6}}]},
    {"name": "Mic", "kind": "microphone", "device": "default", "muted": false},
    {"name": "Discord", "kind": "program", "program": "Discord"},
-   {"name": "Chat", "kind": "page", "page": "/overlay", "place": {"x": 1500, "y": 40, "width": 400, "height": 600}}]}
+   {"name": "Chat", "kind": "page", "page": "/overlay", "place": {"x": 1500, "y": 40, "width": 400, "height": 600}},
+   {"name": "Camera", "kind": "camera", "device": "Webcam:...", "place": {"x": 0, "y": 0, "width": 476, "height": 260, "fill": true},
+    "settings": {"res_type": 1, "resolution": "1280x720", "frame_interval": 333333}}]}
 ```
 
 - `follow`: so many seconds another game has to be played, full screen in front, before the stream goes over to it; 0: never.
   `closing`: so many seconds the stream goes on after its game was closed; 0: until it's stopped.
 - `encoders`: more settings for what makes the video, by OBS's name for it. Which one that is, the app picks by the graphics card.
 - `sources`, from the back to the front, each with a name of its own. The `kind` is one of these: `game` and `game sound` (its
-  window, whichever it is), `microphone` (`device`, one of the state's), `program` (`program`: only Discord), `text`, and `page` (a
-  page of the site's, drawn by OBS's browser). Nothing else gets on a stream.
+  window, whichever it is), `microphone` (`device`, one of the state's), `camera` (`device`, one of the state's that's `allowed`; one at
+  most, and never its sound), `program` (`program`: only Discord), `text`, and `page` (a page of the site's, drawn by OBS's browser).
+  Nothing else gets on a stream.
 - Each source may have `settings` (OBS's own for it; what's captured isn't one of them), `muted`, `volume` (dB), `delay` (ms, for
   its sound), `mono`, `place` (in pixels; all of the picture without it; with `"fill": true` it's filled, and what doesn't fit is
   cut off: the middle stays, or what `keep` says, `left`, `right`, `top` or `bottom`), and `filters`: OBS's own, by OBS's names and
@@ -136,21 +146,24 @@ A setup is all there is to a stream:
 The app tells the page this each second, and the site's server gets it from there, for the Live tab in another browser:
 
 ```json
-{"type": "state", "version": "1.2.0", "can": ["hello", "keep", "shortcut", "keys", "play", "listen", "start", "change", "stay", "stop", "update"],
+{"type": "state", "version": "1.2.0", "can": ["hello", "keep", "shortcut", "keys", "play", "listen", "camera", "mirror", "start", "change", "stay", "stop", "update"],
  "obs": {"ready": false, "percent": 43.4, "error": ""},
  "pc": {"windows": "10.0.19045.0", "cards": ["PCI\\VEN_10DE&DEV_2684"], "screens": [{"width": 2560, "height": 1440, "main": true}],
-        "microphones": [{"name": "Windows' default microphone", "id": "default"}]},
+        "microphones": [{"name": "Windows' default microphone", "id": "default"}],
+        "cameras": [{"name": "Webcam", "id": "Webcam:...", "allowed": true, "there": true}]},
  "games": [{"name": "Minecraft", "running": true, "known": true}], "front": "Minecraft",
  "programs": [{"name": "Discord", "there": true}], "voices": false,
- "shortcuts": {"menu": true, "desktop": false}, "keys": ["mute"], "kept": {}, "error": "", "setup": {"game": "Minecraft", "sources": [...]},
+ "shortcuts": {"menu": true, "desktop": false}, "keys": ["mute"], "kept": {}, "error": "", "setup": {"game": "Minecraft", "sources": [...]}, "unseen": [],
  "live": {"game": "Minecraft", "seconds": 12.5, "kbps": 12021, "dropped": 0, "frames": 750, "reconnecting": false, "closing": null, "trouble": ""}}
 ```
 
-`can` has the functions this app knows. `front` is the running game whose window is the nearest to the front. A program that's
-`there` can be heard: it has a window, or had one during this stream. `voices`: Minecraft's own voice chat is on. `keys` has those that
-are listened to. `live` is null while there's no stream, and all zero while one starts; its `closing` has the seconds before it stops, once
-its game was closed; its `trouble` what OBS couldn't do of the setup, a filter that needs another graphics card say. `setup` is how the
-stream that's on is made, whole, for a page to send back changed; null without one.
+`can` has the functions this app knows. `front` is the running game whose window is the nearest to the front. A program that's `there` can
+be heard: it has a window, or had one during this stream. `voices`: Minecraft's own voice chat is on. `keys` has those that are listened to.
+A camera that's `allowed` is one the player said yes to; those are there when they aren't plugged in, too (`there`: false). `live` is null
+while there's no stream, and all zero while one starts; its `closing` has the seconds before it stops, once its game was closed; its
+`trouble` what OBS couldn't do of the setup, a filter that needs another graphics card say. `setup` is how the stream that's on is made,
+whole, for a page to send back changed; null without one. `unseen` names what of it can't be seen: a source that gives no picture, or the
+camera while the game is closed.
 
 How loud everything is comes 20 times a second, during a stream as it goes out: the loudest sample of each source since the last
 time, in dB; -100 is nothing at all, or muted.
@@ -190,8 +203,9 @@ newer of two is known. An older Highlr.exe goes on with the newest release, unti
 
 ### A new OBS
 
-`ObsBuild.Current` has the version, its address and its SHA-256. Try a stream with it before a release: the app writes OBS's settings
-files itself, and their format isn't promised to stay. Look at its filters too: `Scene` names those a page may use, none that open a file or a program.
+`ObsBuild.Current` has the version, its address and its SHA-256. Try a stream with it before a release: the app writes OBS's settings files itself, and
+their format isn't promised to stay. With a camera on it, too. Look at its filters as well: `Scene` names those a page may use, none that open a file or
+a program.
 
 ## Licence
 

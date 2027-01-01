@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO.Pipes;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Highlr;
 
@@ -18,7 +19,12 @@ public sealed record Live(string Game, double Seconds, double Kbps, long Dropped
 /// A stream that's on, in words, for another version of the app to go on with (<see cref="Streamer.GoOnAsync"/>): each has types of its own. A newer one reads
 /// what this one wrote.
 /// </summary>
-internal sealed record SoFar(Cast Cast, Live Live, long Began, long Bytes, int Quality, Seen Seen, Closing Closing, bool Shown);
+internal sealed record SoFar(Cast Cast, Live Live, long Began, long Bytes, int Quality, Seen Seen, Closing Closing, bool Shown)
+{
+    /// <summary>How often its camera was opened again (<see cref="Filming"/>).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Tries { get; init; }
+}
 
 /// <summary>A stream, from its start to its end: OBS in the tray, watched over the line to it.</summary>
 public sealed class Streamer(ObsFolder obs, Site site, Func<bool, List<Window>> windows)
@@ -29,6 +35,7 @@ public sealed class Streamer(ObsFolder obs, Site site, Func<bool, List<Window>> 
     private Closing closing = new();
     private Follower follower = new(_ => null);
     private Scene scene = new(site);
+    private Filming filming = new();
     private Cast? cast;
     private Process? process;
     private ObsLink? link;
@@ -41,6 +48,9 @@ public sealed class Streamer(ObsFolder obs, Site site, Func<bool, List<Window>> 
 
     /// <summary>The game a window in front shows someone playing, where the stream may go over to it: none unless this says so.</summary>
     public Func<Window, Game?> Follows { get; init; } = _ => null;
+
+    /// <summary>The cameras that are plugged in.</summary>
+    public Func<IReadOnlyCollection<Camera>> Cameras { get; init; } = () => [];
 
     /// <summary>How loud everything on the stream is (<see cref="ObsLink.Heard"/>).</summary>
     public event Action<Dictionary<string, double>>? Heard;
@@ -59,6 +69,12 @@ public sealed class Streamer(ObsFolder obs, Site site, Func<bool, List<Window>> 
 
     /// <summary>How it's made now, of the game it's on; null while there's none.</summary>
     public Setup? Setup => Now is null ? null : cast!.Setup with { Game = cast.Game.Name };
+
+    /// <summary>What's on it but can't be seen: what gives no picture, and the player's camera while that's off.</summary>
+    public IReadOnlyList<string> Unseen => [.. link?.Unseen ?? [], .. Setup?.Camera is { } camera && !filming.On ? [camera.Name] : Array.Empty<string>()];
+
+    /// <summary>Whether the player can be seen on it.</summary>
+    public bool Filmed => Setup?.Camera is { } camera && !Unseen.Contains(camera.Name);
 
     /// <summary>Whether one starts: OBS isn't streaming yet.</summary>
     public bool Starting => Now is not null && watching.IsCompleted;
@@ -83,7 +99,7 @@ public sealed class Streamer(ObsFolder obs, Site site, Func<bool, List<Window>> 
             return;
         }
 
-        (cast, closing, follower, scene) = (wanted, new Closing(), new Follower(Follows), new Scene(site));
+        (cast, closing, follower, scene, filming) = (wanted, new Closing(), new Follower(Follows), new Scene(site), new Filming());
         (Now, bytes, quality) = (new Live(wanted.Game.Name, 0, 0, 0, 0, false), long.MaxValue, wanted.Setup.Picture.Kbps);
         (Error, closed, stopping) = ("", "", false);
         try
@@ -133,7 +149,7 @@ public sealed class Streamer(ObsFolder obs, Site site, Func<bool, List<Window>> 
         (cast, Now) = (cast with { Game = game, Setup = setup with { Picture = picture } }, Now with { Game = game.Name });
         if (!Starting)
         {
-            _ = link!.SceneAsync(scene.Of(cast.Setup, game, windows(false))); // at once: a microphone that's muted is. The rest is WatchAsync's
+            _ = MakeAsync(windows(false)); // at once: a microphone that's muted is. The rest is WatchAsync's
         }
 
         if (other)
@@ -173,7 +189,8 @@ public sealed class Streamer(ObsFolder obs, Site site, Func<bool, List<Window>> 
         all["error"] = Error;
         if (Now is { } live)
         {
-            all["stream"] = JsonSerializer.Serialize(new SoFar(cast!, live, began, bytes, quality, scene.Seen, closing, follower.Shown), MainWindow.Json);
+            var so = new SoFar(cast!, live, began, bytes, quality, scene.Seen, closing, follower.Shown) { Tries = filming.Tries };
+            all["stream"] = JsonSerializer.Serialize(so, MainWindow.Json);
             (all["obs"], all["pipe"], all["hears"], all["job"]) = (process!, link!.Pipe, link.Hears, together.Job);
             (process, link, Now) = (null, null, null);
         }
@@ -193,7 +210,7 @@ public sealed class Streamer(ObsFolder obs, Site site, Func<bool, List<Window>> 
 
         var so = JsonSerializer.Deserialize<SoFar>((string)words, MainWindow.Json)!;
         (cast, began, bytes, quality, closing, stopping) = (so.Cast, so.Began, so.Bytes, so.Quality, so.Closing, false);
-        (follower, scene) = (new Follower(Follows) { Shown = so.Shown }, new Scene(site) { Seen = so.Seen });
+        (follower, scene, filming) = (new Follower(Follows) { Shown = so.Shown }, new Scene(site) { Seen = so.Seen }, new Filming { Tries = so.Tries });
         (process, link, together) = ((Process)all["obs"], LinkOf(new ObsLink((NamedPipeServerStream)all["pipe"], (StreamReader)all["hears"])), new Together((nint)all["job"]));
         Now = so.Live;
         try
@@ -248,7 +265,8 @@ public sealed class Streamer(ObsFolder obs, Site site, Func<bool, List<Window>> 
         Stopwatch? since = null; // from OBS's first word: beside a game that starts too, it may take long to load
         while (!stopping && await link.NextAsync() is { } now && (since ??= Stopwatch.StartNew()).Elapsed < ToStream)
         {
-            await link.SceneAsync(scene.Of(cast!.Setup, cast.Game, windows(false)));
+            Film(true, TimeSpan.Zero);
+            await MakeAsync(windows(false));
             if (now is { On: true, Frames: > 0 })
             {
                 return true;
@@ -315,13 +333,26 @@ public sealed class Streamer(ObsFolder obs, Site site, Func<bool, List<Window>> 
             GameClosed?.Invoke();
         }
 
-        await link.SceneAsync(scene.Of(cast.Setup, cast.Game, open));
+        Film(!closing.Gone, TimeSpan.FromSeconds(seconds)); // the player thinks that it's over then, and is still seen
+        await MakeAsync(open);
         if (cast.Setup.Picture.Kbps != quality)
         {
             quality = cast.Setup.Picture.Kbps;
             await link.BitrateAsync(quality);
         }
     }
+
+    /// <summary>One look at the player's camera, if they have one on it, at a time in the stream: whether it's on now, if it `may` be.</summary>
+    private void Film(bool may, TimeSpan at)
+    {
+        if (cast!.Setup.Camera is { } camera)
+        {
+            filming.Look(may && Cameras().Any(one => one.Id == camera.Device), link!.Unseen.Contains(camera.Name), at);
+        }
+    }
+
+    /// <summary>Has OBS make the scene as it's to be now.</summary>
+    private Task MakeAsync(List<Window> open) => link!.SceneAsync(scene.Of(filming.In(cast!.Setup), cast.Game, open));
 
     /// <summary>OBS closed as its own X does, so its icon leaves the tray; ended if it won't.</summary>
     private async Task CloseAsync()

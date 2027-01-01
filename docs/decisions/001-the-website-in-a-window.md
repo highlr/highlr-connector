@@ -4,7 +4,8 @@ Decided 2026-12-24.
 
 The app's window shows [highlr.com](https://highlr.com) (or the server given with `--site`), in WebView2, the browser that's part of
 Windows. The account, the platforms, the thumbnails, the clips and the chat are the site's own pages. The app has no screens of its
-own, but for a message box where there's no page: another Highlr is open, WebView2 is missing, closing during a stream.
+own, but for a message box where there's no page, or none that may answer: another Highlr is open, WebView2 is missing, closing
+during a stream, the player's camera (015).
 
 - Only the site's pages open in the window. Any other address opens in the player's own browser, where its address bar shows.
 - The site knows it's in the app by the browser's name: `HighlrApp/<version>`.

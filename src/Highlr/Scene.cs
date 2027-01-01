@@ -13,11 +13,15 @@ internal sealed record Seen(Game? Shown, string Exe, string Window, Dictionary<s
 /// <summary>
 /// The scene in OBS, by what the page asked for and what's on this PC: the script there (highlr.lua) makes it so.
 ///
-/// The app decides here what may be on a stream at all: a game's window and its sound, a microphone, Discord's sound, a text, and the site's own pages.
-/// Never the desktop, another window or program, or a file, whatever a page asks for: whoever gets into the site gets no further than that.
+/// The app decides here what may be on a stream at all: a game's window and its sound, a microphone, a camera that the player said yes to in the app, Discord's
+/// sound, a text, and the site's own pages. Never the desktop, another window or program, or a file, whatever a page asks for: whoever gets into the site gets
+/// no further than that.
 /// </summary>
 internal sealed partial class Scene(Site site)
 {
+    /// <summary>What a camera is as a source.</summary>
+    public const string Camera = "camera";
+
     private const int ByProgram = 2; // how OBS matches a window: by its program
     private const int Widest = 7680, Highest = 4320, Day = 86_400;
 
@@ -25,7 +29,7 @@ internal sealed partial class Scene(Site site)
     public static readonly IReadOnlyDictionary<string, Func<Window, bool>> Programs = new Dictionary<string, Func<Window, bool>> { ["Discord"] = VoiceChat.IsDiscord };
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
-    private static readonly string[] Kinds = ["game", "game sound", "microphone", "program", "text", "page"];
+    private static readonly string[] Kinds = ["game", "game sound", "microphone", Camera, "program", "text", "page"];
 
     // OBS's own, all but those that open a file or a program (mask_filter, clut_filter, vst_filter)
     private static readonly HashSet<string> Filters =
@@ -39,11 +43,15 @@ internal sealed partial class Scene(Site site)
     /// <summary>What it goes by, besides the windows there are.</summary>
     public Seen Seen { get; set; } = new(null, "", "", []);
 
-    /// <summary>A setup that may be streamed, its microphone one that's here. ArgumentException, with the reason, when it may not.</summary>
-    public static Setup Checked(Setup setup, Site site, IReadOnlyCollection<Microphone> microphones)
+    /// <summary>
+    /// A setup that may be streamed, its microphone one that's here. ArgumentException, with the reason, when it may not. `cameras`: those that the player said
+    /// yes to, by their ids (<see cref="Allowed"/>), no others.
+    /// </summary>
+    public static Setup Checked(Setup setup, Site site, IReadOnlyCollection<Microphone> microphones, params IReadOnlyCollection<string> cameras)
     {
         Distinct(setup.Sources.Select(source => source.Name));
         Must(setup.Sources.Count(source => source.Kind == "microphone") < 2, "a stream has one microphone"); // another may be all this PC plays
+        Must(setup.Sources.Count(source => source.Kind == Camera) < 2, "a stream has one camera");
         var picture = setup.Picture;
         Must(
             picture is { Width: >= 320 and <= Widest, Height: >= 180 and <= Highest, Fps: >= 10 and <= 240, Kbps: >= 500 and <= 100_000 },
@@ -55,15 +63,16 @@ internal sealed partial class Scene(Site site)
             Must(more.All(setting => !setting.Key.EndsWith("opts", StringComparison.OrdinalIgnoreCase)), "an encoder's own words may name a file"); // x264opts
         }
 
-        return setup with { Sources = [.. setup.Sources.Select(source => Checked(source, site, microphones))] };
+        return setup with { Sources = [.. setup.Sources.Select(source => Checked(source, site, microphones, cameras))] };
     }
 
     /// <summary>The same for one source of it: a microphone that isn't here is Windows' own.</summary>
-    public static Source Checked(Source source, Site site, IReadOnlyCollection<Microphone> microphones)
+    public static Source Checked(Source source, Site site, IReadOnlyCollection<Microphone> microphones, params IReadOnlyCollection<string> cameras)
     {
         Must(Kinds.Contains(source.Kind), $"nothing of the kind \"{source.Kind}\" goes on a stream");
         Must(source.Kind != "program" || Programs.ContainsKey(source.Program), $"\"{source.Program}\" isn't a program to be heard on one");
         Must(source.Kind != "page" || site.At(source.Page).Length > 0, "a page is one of the site's");
+        Must(source.Kind != Camera || cameras.Contains(source.Device), "nobody said yes to that camera on this PC");
         Must(source is { Volume: >= -100 and <= 30, Delay: >= -1000 and <= 20_000 }, $"\"{source.Name}\" can't be that loud, or that late");
         Must(source.Place is null or { Width: > 0 and <= Widest, Height: > 0 and <= Highest }, $"\"{source.Name}\" can't be that big");
         Plain(source.Settings, source.Kind == "text" ? "text" : "");
@@ -75,7 +84,8 @@ internal sealed partial class Scene(Site site)
         }
 
         _ = Loudness.Through(source.Filters, 48000); // numbers where OBS has them
-        return source with { Device = (microphones.FirstOrDefault(microphone => microphone.Id == source.Device) ?? Microphone.Default).Id };
+        return source.Kind != "microphone" ? source
+            : source with { Device = (microphones.FirstOrDefault(microphone => microphone.Id == source.Device) ?? Microphone.Default).Id };
     }
 
     /// <summary>Whether a program is heard once it's asked for: it has, or had, a window.</summary>
@@ -117,6 +127,8 @@ internal sealed partial class Scene(Site site)
                 new() { ["capture_cursor"] = game.Cursor, ["capture_overlays"] = false }),
             "game sound" => Made("wasapi_process_output_capture", new() { ["window"] = Seen.Window, ["priority"] = ByProgram }),
             "microphone" => Made("wasapi_input_capture", new() { ["device_id"] = source.Device }),
+            Camera => Made( // its own sound never: OBS would open that by itself with some makers' cameras, so it's told of another, which isn't there
+                "dshow_input", new() { ["video_device_id"] = source.Device, ["use_custom_audio_device"] = true, ["audio_device_id"] = "" }),
             "program" when Seen.Heard.TryGetValue(source.Program, out var it) => Made("wasapi_process_output_capture", new() { ["window"] = it, ["priority"] = ByProgram }),
             "text" => Made("text_gdiplus", new() { ["read_from_file"] = false }),
             "page" => Made(

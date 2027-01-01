@@ -33,7 +33,7 @@ public sealed class HandOverTests : IDisposable
     private readonly List<string> heard = [];
     private readonly CancellationTokenSource over = new();
     private readonly Scratch scratch = new();
-    private volatile bool on = true, deaf;
+    private volatile bool on = true, deaf, blind;
 
     public HandOverTests() =>
         (there, obs) = (new NamedPipeClientStream(".", link.Name, PipeDirection.InOut, PipeOptions.Asynchronous), Process.GetProcessById(given.Id));
@@ -81,6 +81,48 @@ public sealed class HandOverTests : IDisposable
 
         Assert.Equal((null, "", "stop"), (second.Now, second.Error, heard[^1]));
         Assert.True(obs.HasExited);
+    }
+
+    /// <summary>A game that closes may mean that the player thinks it's over: nobody sees them any more then, however long the stream still waits for the game.</summary>
+    [Theory]
+    [InlineData(120)]
+    [InlineData(0)]
+    public async Task TheCameraIsOffWhileItsGameIsClosedOrItIsPulledOut(double waits)
+    {
+        var (webcam, minecraft) = (new Camera("Webcam", PageSays.Camera.Device), new Window(1, 2, @"C:\javaw.exe", "GLFW30", "Minecraft", 1000));
+        List<Window> open = [minecraft];
+        List<Camera> plugged = [webcam];
+        var app = new Streamer(new ObsFolder(scratch.Folder, ObsBuild.Current), PageSays.Site, _ => open) { Cameras = () => plugged };
+        await app.GoOnAsync(await OnAsync(754));
+        app.Watch();
+        app.Change(Library.Known[1], PageSays.Setup with { Sources = [PageSays.Camera], Closing = waits });
+        await SoonAsync(seen: true);
+        open = [];
+        await SoonAsync(seen: false);
+        Assert.Equal(waits > 0, app.Now!.Closing is not null);
+        app.KeepOn();
+        await SoonAsync(seen: true);
+        plugged = [];
+        await SoonAsync(seen: false);
+        plugged = [webcam];
+        await SoonAsync(seen: true);
+        blind = true; // another program has it
+        await SoonAsync(seen: false, there: true);
+
+        var all = new Dictionary<string, object>();
+        await app.LetGoAsync(all);
+        Assert.DoesNotContain("tries", (string)all["stream"]); // an older version's words have none
+
+        async Task SoonAsync(bool seen, bool? there = null)
+        {
+            for (var i = 0; i < 100 && (app.Filmed, heard[^1].Contains("dshow_input")) != (seen, there ?? seen); i++)
+            {
+                await Task.Delay(50, TestContext.Current.CancellationToken);
+            }
+
+            Assert.Equal((seen, there ?? seen), (app.Filmed, heard[^1].Contains("dshow_input")));
+            Assert.Equal(seen ? [] : ["Camera"], app.Unseen);
+        }
     }
 
     [Fact]
@@ -170,7 +212,7 @@ public sealed class HandOverTests : IDisposable
             await using var says = new StreamWriter(there, leaveOpen: true) { AutoFlush = true };
             for (long bytes = 754_000_000, frames = 45252; !obs.HasExited; bytes += 100_000, frames += 6)
             {
-                await says.WriteAsync($"loud {{\"Mic\":50000}}\n{(on ? 1 : 0)} 0 {bytes} 3 {frames}\n");
+                await says.WriteAsync($"loud {{\"Mic\":50000}}\nunseen [{(blind ? "\"Camera\"" : "")}]\n{(on ? 1 : 0)} 0 {bytes} 3 {frames}\n");
                 await Task.Delay(100, over.Token);
             }
 

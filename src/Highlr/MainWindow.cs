@@ -44,15 +44,17 @@ internal sealed partial class MainWindow
     private readonly Streamer streamer;
     private readonly WayBack wayBack;
     private readonly Keys keys = new();
+    private readonly Allowed allowed = new(Program.Home);
     private readonly Dictionary<string, Func<JsonElement, Task>> can;
     private readonly string version = typeof(MainWindow).Assembly.GetName().Version!.ToString(3);
     private readonly List<string> cards = Hardware.GraphicsCards();
     private WebView2 browser = new();
+    private Mirror? mirror; // the browser's
     private JsonObject kept = Kept.Load(Program.Home);
     private List<Game> games = Library.Here.Games();
     private double percent;
     private string obsError = "", connecting = "";
-    private bool looking, listening, away, gone;
+    private bool looking, listening, asking, away, gone;
     private (Source Source, DateTime Until) listens; // to that one, so long, unless the page asks again
     private FormWindowState before;
 
@@ -67,13 +69,15 @@ internal sealed partial class MainWindow
             ["keys"] = asked => Done(() => keys.Listen(Read<HearKeys>(asked).Keys)),
             ["play"] = asked => Done(() => Sound(new MemoryStream(Convert.FromBase64String(Read<Play>(asked).Sound)))),
             ["listen"] = asked => ListenAsync(Read<Listen>(asked).Source),
+            ["camera"] = asked => AllowAsync(Read<UseCamera>(asked).Device),
+            ["mirror"] = asked => ShowAsync(Read<UseCamera>(asked).Device),
             ["start"] = asked => StartAsync(Read<Start>(asked)),
             ["change"] = asked => Done(() => ChangeTo(Read<Change>(asked).Setup)),
             ["stay"] = _ => Done(streamer!.KeepOn),
             ["stop"] = _ => streamer!.StopAsync(),
             ["update"] = _ => UpdateAsync(),
         };
-        streamer = new Streamer(obs, site, Desktop.Windows) { Follows = Follows };
+        streamer = new Streamer(obs, site, Desktop.Windows) { Follows = Follows, Cameras = Hardware.Cameras };
         streamer.Switched += async cast => await TellAsync(cast);
         streamer.Heard += loudest => Tell(Level.Of(loudest));
         streamer.Went += on =>
@@ -147,7 +151,8 @@ internal sealed partial class MainWindow
         }
 
         var program = another.GetType(typeof(Program).FullName!)!;
-        var later = streamer.Starting ? "your stream is starting"
+        var later = asking ? "Highlr is asking you something"
+            : streamer.Starting ? "your stream is starting"
             : !obs.Ready && obsError.Length == 0 ? "OBS is still being downloaded"
             : streamer.Now is not null && !Program.Kit.Equals(program.GetProperty(nameof(Program.Kit))!.GetValue(null)) ? "it comes with another OBS, so once your stream is over"
             : "";
@@ -231,7 +236,8 @@ internal sealed partial class MainWindow
         core.NewWindowRequested -= OpenOutside;
         core.WebMessageReceived -= Hear;
         core.ProcessFailed -= Mend;
-        core.PermissionRequested -= Refuse;
+        core.PermissionRequested -= mirror!.Permit;
+        mirror.Close();
         core.ScreenCaptureStarting -= Refuse;
     }
 
@@ -242,8 +248,8 @@ internal sealed partial class MainWindow
         File.AppendAllText(Errors, $"{DateTime.Now:s} {thrown.Exception}{Environment.NewLine}{Environment.NewLine}");
     }
 
-    /// <summary>The window says it when a stream is on.</summary>
-    private void Named() => Window.Text = streamer.Now is { } live ? $"{Name} is live: {live.Game}" : Name;
+    /// <summary>The window says it when a stream is on, and whether the player is on it.</summary>
+    private void Named() => Window.Text = streamer.Now is { } live ? $"{Name} is live{(streamer.Filmed ? " with your camera" : "")}: {live.Game}" : Name;
 
     private void Attach(CoreWebView2 core)
     {
@@ -255,19 +261,11 @@ internal sealed partial class MainWindow
         core.NewWindowRequested += OpenOutside;
         core.WebMessageReceived += Hear;
         core.ProcessFailed += Mend;
-        core.PermissionRequested += Refuse;
+        core.PermissionRequested += (mirror = new Mirror(site, core)).Permit;
         core.ScreenCaptureStarting += Refuse;
     }
 
-    /// <summary>No page gets the camera, the microphone or the screen, whatever the player would say to that: only a stream has them.</summary>
-    private static void Refuse(object? sender, CoreWebView2PermissionRequestedEventArgs asked)
-    {
-        if (asked.PermissionKind is CoreWebView2PermissionKind.Camera or CoreWebView2PermissionKind.Microphone)
-        {
-            asked.State = CoreWebView2PermissionState.Deny;
-        }
-    }
-
+    /// <summary>No page gets the screen, whatever the player would say to that.</summary>
     private static void Refuse(object? sender, CoreWebView2ScreenCaptureStartingEventArgs asked) => asked.Cancel = true;
 
     [GeneratedRegex(@" HighlrApp/\S+")]
@@ -282,9 +280,7 @@ internal sealed partial class MainWindow
         }
 
         closing.Cancel = true; // until the stream is stopped
-        var sure = MessageBox.Show( // Enter is No
-            Window, "You're live. Stop the stream and close?", Window.Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
-        if (sure == DialogResult.Yes)
+        if (await SureAsync("You're live. Stop the stream and close?"))
         {
             await streamer.StopAsync();
             while (streamer.Now is not null)
@@ -293,6 +289,26 @@ internal sealed partial class MainWindow
             }
 
             Window.Close();
+        }
+    }
+
+    /// <summary>Asks the player something in a box of the app's: no page can answer that for them. Enter is No, and so is a second question at the same time.</summary>
+    private async Task<bool> SureAsync(string question)
+    {
+        if (asking)
+        {
+            return false;
+        }
+
+        asking = true;
+        try
+        {
+            await Task.Yield(); // out of the browser's event that led here: until that's over it hears nothing else, no Stop either
+            return MessageBox.Show(Window, question, Window.Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+        }
+        finally
+        {
+            asking = false;
         }
     }
 
@@ -312,6 +328,7 @@ internal sealed partial class MainWindow
     /// <summary>A page of the site opens here; a platform's login, and all the rest, in the player's own browser.</summary>
     private void Go(object? sender, CoreWebView2NavigationStartingEventArgs going)
     {
+        mirror!.Close(); // it was that page's
         if (site.Shows(going.Uri) || going.Uri == connecting)
         {
             return;
@@ -514,7 +531,7 @@ internal sealed partial class MainWindow
                     version,
                     can.Keys,
                     new ObsState(obs.Ready, percent, obsError),
-                    new Pc(Environment.OSVersion.Version.ToString(), cards, screens, Hardware.Microphones()),
+                    new Pc(Environment.OSVersion.Version.ToString(), cards, screens, Hardware.Microphones(), allowed.Among(Hardware.Cameras())),
                     [.. games.Select(game => new GameState(game.Name, game.In(windows) is not null, Library.Known.Contains(game)))],
                     (from window in windows from game in games where game.Owns(window) select game.Name).FirstOrDefault(""),
                     [.. Scene.Programs.Select(program => new ProgramState(program.Key, windows.Any(program.Value) || streamer.Hears(program.Key)))],
@@ -524,6 +541,7 @@ internal sealed partial class MainWindow
                     kept,
                     streamer.Now,
                     streamer.Setup,
+                    streamer.Unseen,
                     streamer.Error);
             });
             if (!gone)
@@ -635,6 +653,45 @@ internal sealed partial class MainWindow
         }
     }
 
+    /// <summary>A camera may be on the player's streams from now on: they're asked once for each.</summary>
+    private async Task AllowAsync(string device)
+    {
+        if (!allowed.Ids.Contains(device))
+        {
+            var camera = CameraOf(device);
+            Must(await SureAsync(
+                $"May your camera be on your streams?\n\n{camera.Name}\n\nEveryone who watches can see you then. It's only on while you stream or try it, and you can switch it off on the Live tab."));
+            allowed.Add(camera);
+        }
+    }
+
+    /// <summary>The player's camera in the page, for them to place it: they're asked each time. Until the page says that it's over ("").</summary>
+    private async Task ShowAsync(string device)
+    {
+        if (device.Length == 0)
+        {
+            mirror!.Close();
+            return;
+        }
+
+        Must(streamer.Now is null && await mirror!.OpenAsync(SureAsync(
+            $"Do you want to see yourself while you place your camera?\n\n{CameraOf(device).Name}\n\nOnly you see it: the picture stays on this PC, and the camera goes off once you're done.")));
+    }
+
+    private static void Must(bool yes)
+    {
+        if (!yes)
+        {
+            throw new InvalidOperationException("The player didn't say yes.");
+        }
+    }
+
+    /// <summary>One of this PC's cameras.</summary>
+    private static Camera CameraOf(string device) => Hardware.Cameras().Find(camera => camera.Id == device) ?? throw new ArgumentException("that camera isn't plugged in");
+
+    /// <summary>The setup as it may be streamed.</summary>
+    private Setup Checked(Setup setup) => Scene.Checked(setup, site, Hardware.Microphones(), allowed.Ids);
+
     /// <summary>The game of a setup, one of this PC's.</summary>
     private Game GameOf(Setup setup) => games.Find(game => game.Name == setup.Game) ?? throw new ArgumentException($"there's no {setup.Game} on this PC");
 
@@ -647,7 +704,8 @@ internal sealed partial class MainWindow
                 throw new ArgumentException("Highlr can't stream that. Close it, open it again, and pick a game once more.");
             }
 
-            var cast = new Cast(asked.Server, asked.Key, GameOf(asked.Setup), Scene.Checked(asked.Setup, site, Hardware.Microphones()));
+            var cast = new Cast(asked.Server, asked.Key, GameOf(asked.Setup), Checked(asked.Setup));
+            mirror!.Close(); // OBS needs it
             await Task.WhenAll(streamer.StartAsync(cast, cards), asked.Away ? MakeWayAsync(cast.Game) : Task.CompletedTask);
             Desktop.Release(); // OBS is there: it takes the focus while it starts, though it shows no window
         }
@@ -663,7 +721,7 @@ internal sealed partial class MainWindow
         }
     }
 
-    private void ChangeTo(Setup setup) => streamer.Change(GameOf(setup), Scene.Checked(setup, site, Hardware.Microphones()));
+    private void ChangeTo(Setup setup) => streamer.Change(GameOf(setup), Checked(setup));
 
     /// <summary>Tells the page how loud a microphone would be on a stream, until one starts, or the page asks no more.</summary>
     private async Task ListenAsync(Source source)

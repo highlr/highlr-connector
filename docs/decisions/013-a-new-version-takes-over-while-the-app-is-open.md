@@ -13,8 +13,8 @@ OBS stay as they are: nobody sees or hears it, and the stream misses no picture.
 - **Only things of Windows, .NET and WebView2 go over, and text**, as each version has types of its own. So the window isn't one of
   ours either. `Program.TakeOverAsync` is where a newer version is asked, and `Program.Kit` what it makes a stream with: those stay
   as they are. A newer version understands what an older one left (`HandOverTests` has the words of version 1.3).
-- **It waits** while a stream starts, while OBS is downloaded, and for the end of a stream when the new version comes with another OBS
-  or another script in it: a stream keeps what it started with.
+- **It waits** while a stream starts, while OBS is downloaded, while the app asks the player something, and for the end of a stream
+  when the new version comes with another OBS or another script in it: a stream keeps what it started with.
 
 **Why.** Nobody has to close the app for a new version, and a mistake can be put right in a stream that's on. OBS is a program of its
 own, so the stream goes on whatever the app does. Restarting the app would be less work to make, but it takes the window away, loads

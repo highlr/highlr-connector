@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Highlr;
 
 /// <summary>Sees the streamed game closed: how long the stream waits for it to come back, after a crash say, before it stops by itself.</summary>
@@ -11,6 +13,10 @@ public sealed class Closing
 
     /// <summary>Whether the stream goes on without it (<see cref="Keep"/>).</summary>
     public bool Kept { get; set; }
+
+    /// <summary>Whether it's closed, and nobody said that the stream goes on without it.</summary>
+    [JsonIgnore]
+    public bool Gone => Since is not null && !Kept;
 
     /// <summary>
     /// One look at the windows there are, at a time in the stream: how long it still waits, of so many seconds (0: it doesn't stop for that); null while the
@@ -32,7 +38,7 @@ public sealed class Closing
             Since ??= at;
         }
 
-        return Since is not { } gone || Kept || seconds == 0 ? null : at - gone < patience ? patience - (at - gone) : TimeSpan.Zero;
+        return Since is not { } since || !Gone || seconds == 0 ? null : at - since < patience ? patience - (at - since) : TimeSpan.Zero;
     }
 
     /// <summary>The stream goes on without the game, until that's closed again.</summary>

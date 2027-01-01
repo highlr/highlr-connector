@@ -9,8 +9,8 @@ namespace Highlr;
 public sealed record Status(bool On, bool Reconnecting, long Bytes, long Dropped, long Frames);
 
 /// <summary>
-/// The line to an OBS: the app's script in it (highlr.lua) says how the stream goes twice a second, how loud everything on it is 20 times a second, and
-/// makes the scene what it's told.
+/// The line to an OBS: the app's script in it (highlr.lua) says how the stream goes and what gives no picture twice a second, how loud everything on it is
+/// 20 times a second, and makes the scene what it's told.
 /// </summary>
 public sealed class ObsLink : IDisposable
 {
@@ -34,6 +34,9 @@ public sealed class ObsLink : IDisposable
 
     /// <summary>What OBS couldn't do of the last scene; "" when it could all.</summary>
     public string Trouble { get; private set; } = "";
+
+    /// <summary>What's in the scene but gives no picture, by its name: a camera that another program has, a game that's still starting.</summary>
+    public IReadOnlyList<string> Unseen { get; private set; } = [];
 
     /// <summary>The line itself.</summary>
     internal NamedPipeServerStream Pipe { get; }
@@ -61,6 +64,9 @@ public sealed class ObsLink : IDisposable
                 {
                     case ["loud", var samples]:
                         Heard?.Invoke(JsonSerializer.Deserialize<Dictionary<string, double>>(samples)!.ToDictionary(one => one.Key, one => one.Value / 100_000));
+                        break;
+                    case ["unseen", var names]:
+                        Unseen = JsonSerializer.Deserialize<string[]>(names)!;
                         break;
                     case ["wrong", var what]:
                         Trouble = what;
