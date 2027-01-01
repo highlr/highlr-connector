@@ -42,7 +42,7 @@ internal sealed partial class MainWindow
     private readonly System.Windows.Forms.Timer second = new() { Interval = 1000 };
     private readonly ObsFolder obs = new(Program.Home, ObsBuild.Current);
     private readonly Streamer streamer;
-    private readonly WayBack wayBack = new();
+    private readonly WayBack wayBack;
     private readonly Keys keys = new();
     private readonly Dictionary<string, Func<JsonElement, Task>> can;
     private readonly string version = typeof(MainWindow).Assembly.GetName().Version!.ToString(3);
@@ -58,7 +58,7 @@ internal sealed partial class MainWindow
 
     private MainWindow(Site site, Form window)
     {
-        (this.site, Window) = (site, window);
+        (this.site, wayBack, Window) = (site, new WayBack(site), window);
         can = new()
         {
             ["hello"] = _ => HelloAsync(),

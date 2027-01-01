@@ -7,18 +7,20 @@ namespace Highlr;
 
 /// <summary>
 /// Where the player's browser goes after a platform's login: an address on this PC, which only the app listens on. The site sends
-/// it there with the word to take the login with. So that's for the app's account, whoever the browser is logged in as, and
-/// the browser never shows the site.
+/// it there with the word to take the login with. So that's for the app's account, whoever the browser is logged in as. From
+/// here it goes on to the page of the site's that says what came of it.
 /// </summary>
 public sealed class WayBack : IDisposable
 {
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 
     private readonly TcpListener listener = new(IPAddress.Loopback, 0);
+    private readonly Site site;
 
     /// <summary>Listens, on a port that's free.</summary>
-    public WayBack()
+    public WayBack(Site site)
     {
+        this.site = site;
         listener.Start();
         _ = ListenAsync();
     }
@@ -61,14 +63,8 @@ public sealed class WayBack : IDisposable
             }
 
             var came = HttpUtility.ParseQueryString(asked.Split(' ') is ["GET", ['/', '?', .. var query], _] ? query : "");
-            var said = (came["connected"], came["refused"]) switch
-            {
-                ({ } _, _) => "Done. Highlr goes on in its own window: you can close this tab.",
-                (_, { } why) => $"Nothing was connected. {why}",
-                _ => "",
-            };
-            var answer = $"HTTP/1.1 {(said.Length > 0 ? "200 OK" : "404 Not Found")}\r\nContent-Type: text/html; charset=utf-8\r\nConnection: close\r\n\r\n{Page(said)}";
-            await browser.GetStream().WriteAsync(Encoding.UTF8.GetBytes(answer), soon.Token);
+            var goes = Uri.TryCreate(site.Address, came["page"], out var page) && site.Owns(page.AbsoluteUri) ? $"302 Found\r\nLocation: {page.AbsoluteUri}" : "404 Not Found";
+            await browser.GetStream().WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 {goes}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"), soon.Token);
             if (came["connected"] is { } word)
             {
                 Connected?.Invoke(word);
@@ -79,10 +75,4 @@ public sealed class WayBack : IDisposable
             // a line that wasn't used, or the browser went away
         }
     }
-
-    private static string Page(string said) => $$"""
-        <!DOCTYPE html><html lang="en"><meta charset="utf-8"><title>Highlr</title>
-        <style>body{background:#0d0e14;color:#eceef6;font:20px system-ui,sans-serif;display:grid;place-content:center;height:90vh;text-align:center}</style>
-        <h1>Highlr</h1><p>{{HttpUtility.HtmlEncode(said)}}</p></html>
-        """;
 }
