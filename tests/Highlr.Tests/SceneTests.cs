@@ -100,6 +100,16 @@ public sealed class SceneTests
         Assert.Equal(("Back in 5: a/b \\o/", "Inter", false), ((string)text["text"]!, (string)text["font"]!["face"]!, (bool)text["read_from_file"]!));
     }
 
+    [Theory]
+    [InlineData("", false, "")]
+    [InlineData(""", "place": {"x": 0, "y": 0, "width": 1920, "height": 1080, "fill": true}""", true, "")]
+    [InlineData(""", "place": {"x": 0, "y": 0, "width": 1920, "height": 1080, "fill": true, "keep": "left"}""", true, "left")]
+    public void APlaceIsFilledWithThePartThatThePageSays(string place, bool fill, string keep)
+    {
+        var game = Sources(Checked(PageSays.With($$"""{"name": "Game", "kind": "game"{{place}}}""")), Fortnite)["Game"];
+        Assert.Equal(((0, 0, 1920, 1080), fill, keep), (PlaceOf(game), (bool)game["place"]!["fill"]!, (string)game["place"]!["keep"]!)); // any source: a very wide screen, say
+    }
+
     [Fact]
     public void NothingElseOfThePcGetsOnAStream()
     {

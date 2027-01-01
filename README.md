@@ -129,8 +129,9 @@ A setup is all there is to a stream:
   window, whichever it is), `microphone` (`device`, one of the state's), `program` (`program`: only Discord), `text`, and `page` (a
   page of the site's, drawn by OBS's browser). Nothing else gets on a stream.
 - Each source may have `settings` (OBS's own for it; what's captured isn't one of them), `muted`, `volume` (dB), `delay` (ms, for
-  its sound), `mono`, `place` (in pixels; all of the picture without it), and `filters`: OBS's own, by OBS's names and with OBS's
-  settings. The three that open a file or a program aren't there: `mask_filter`, `clut_filter`, `vst_filter`.
+  its sound), `mono`, `place` (in pixels; all of the picture without it; with `"fill": true` it's filled, and what doesn't fit is
+  cut off: the middle stays, or what `keep` says, `left`, `right`, `top` or `bottom`), and `filters`: OBS's own, by OBS's names and
+  with OBS's settings. The three that open a file or a program aren't there: `mask_filter`, `clut_filter`, `vst_filter`.
 
 The app tells the page this each second, and the site's server gets it from there, for the Live tab in another browser:
 

@@ -22,7 +22,7 @@ ffi.cdef [[
 
 local READ_WRITE, EXISTING = 0xC0000000, 3
 local STEREO, SAMPLES = 2, 1024
-local TOP_LEFT = 5
+local TOP_LEFT, MIDDLE, KEPT = 5, 0, {left = 1, right = 2, top = 4, bottom = 8} -- OBS's OBS_ALIGN_*, which its Lua has no names for. KEPT: of what's too large
 local MOMENT = 0.0495 -- seconds: three frames of 60 a second
 
 local libobs = ffi.load("obs")
@@ -147,10 +147,13 @@ local function place(scene, one)
   end
   local where, at, size = obs.obs_data_get_obj(one, "place"), obs.vec2(), obs.vec2()
   at.x, at.y, size.x, size.y = number(where, "x"), number(where, "y"), number(where, "width"), number(where, "height")
+  local fill, kept = yes(where, "fill"), KEPT[text(where, "keep")] or MIDDLE
   obs.obs_data_release(where)
   obs.obs_sceneitem_set_alignment(item, TOP_LEFT)
   obs.obs_sceneitem_set_pos(item, at)
-  obs.obs_sceneitem_set_bounds_type(item, obs.OBS_BOUNDS_SCALE_INNER)
+  obs.obs_sceneitem_set_bounds_type(item, fill and obs.OBS_BOUNDS_SCALE_OUTER or obs.OBS_BOUNDS_SCALE_INNER)
+  obs.obs_sceneitem_set_bounds_crop(item, fill) -- what doesn't fit is cut off
+  obs.obs_sceneitem_set_bounds_alignment(item, kept)
   obs.obs_sceneitem_set_bounds(item, size)
   obs.obs_sceneitem_set_scale_filter(item, obs.OBS_SCALE_LANCZOS)
 end

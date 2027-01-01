@@ -60,5 +60,8 @@ public sealed record Filter(string Name, string Kind)
     public JsonObject Settings { get; init; } = [];
 }
 
-/// <summary>A part of the picture, in pixels.</summary>
-public sealed record Place(int X, int Y, int Width, int Height);
+/// <summary>
+/// A part of the picture, in pixels. What's there is all in it, in its own shape, or it fills that (`Fill`): then what doesn't fit is cut off. `Keep` says which
+/// part of it is kept: "left", "right", "top" or "bottom", else the middle.
+/// </summary>
+public sealed record Place(int X, int Y, int Width, int Height, bool Fill = false, string Keep = "");
